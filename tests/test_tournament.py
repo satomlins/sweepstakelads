@@ -53,3 +53,45 @@ def test_winner_pens_away():
 def test_winner_unplayed():
     df = _matches_to_fixtures_df([_match(status="upcoming")])
     assert df.iloc[0]["Winner"] == ""
+
+
+# ---------------------------------------------------------------------------
+# refresh() must not replace a good cache with empty tables when the fetch fails
+# ---------------------------------------------------------------------------
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+import tournament
+
+_REPO = Path(__file__).resolve().parent.parent
+
+
+def _cache_dir(tmp_path, monkeypatch):
+    (tmp_path / "assets").mkdir()
+    for name in ("draw_2026.csv", "participants.csv"):
+        shutil.copy(_REPO / "assets" / name, tmp_path / "assets" / name)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path / "assets"
+
+
+def _fake_match():
+    m = _match(home="Qatar", away="Mexico", hs=2, aws=1, stage="Group A")
+    m["date"] = None
+    return m
+
+
+def test_refresh_keeps_existing_cache_when_wikipedia_fetch_fails(tmp_path, monkeypatch):
+    assets = _cache_dir(tmp_path, monkeypatch)
+    monkeypatch.setattr(tournament, "fetch_all", lambda: ([_fake_match()], {}))
+    tournament.refresh()
+    good = (assets / "teamtable.csv").read_text()
+    assert "Qatar" in good
+
+    # Wikipedia down: scraper.fetch_all swallows the error and returns nothing.
+    monkeypatch.setattr(tournament, "fetch_all", lambda: ([], {}))
+    with pytest.raises(RuntimeError):
+        tournament.refresh()
+    assert (assets / "teamtable.csv").read_text() == good
