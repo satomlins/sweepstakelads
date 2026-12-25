@@ -281,7 +281,10 @@ def _parse_match_number(score_field: str) -> int | None:
 def _parse_date(text: str) -> date | None:
     m = re.search(r"Start date\|(\d{4})\|(\d{1,2})\|(\d{1,2})", text)
     if m:
-        return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:  # an impossible date typed into Wikipedia must not sink every match
+            return None
     return None
 
 
@@ -314,7 +317,10 @@ def _parse_datetime_utc(match_date: date | None, time_str: str) -> datetime | No
     elif meridiem == "am" and hour == 12:
         hour = 0
     offset = timedelta(hours=(-offset_h if sign == "-" else offset_h))
-    local_dt = datetime(match_date.year, match_date.month, match_date.day, hour, minute, tzinfo=timezone(offset))
+    try:
+        local_dt = datetime(match_date.year, match_date.month, match_date.day, hour, minute, tzinfo=timezone(offset))
+    except ValueError:  # hour 25, minute 99 or a 30-hour offset on the page
+        return None
     return local_dt.astimezone(timezone.utc)
 
 

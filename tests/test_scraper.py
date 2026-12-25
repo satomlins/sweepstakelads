@@ -226,6 +226,35 @@ def test_parse_aet_without_pens():
     assert m["pen_away"] is None
 
 
+def _box(date_field, time_field, team2="GER"):
+    return (
+        "{{Football box\n"
+        f"|date={date_field}\n|time={time_field}\n"
+        "|team1={{#invoke:flag|fb|ENG}}\n"
+        f"|team2={{{{#invoke:flag|fb|{team2}}}}}\n"
+        "|score=2–1\n}}"
+    )
+
+
+@pytest.mark.parametrize(
+    "date_field,time_field",
+    [
+        ("{{Start date|2026|2|30}}", "3:00 p.m. UTC-5"),  # no 30 February
+        ("{{Start date|2026|13|1}}", "3:00 p.m. UTC-5"),
+        ("{{Start date|2026|7|4}}", "15:99 p.m. UTC-5"),
+        ("{{Start date|2026|7|4}}", "13:00 p.m. UTC-5"),  # hour 25
+        ("{{Start date|2026|7|4}}", "3:00 p.m. UTC-99"),
+    ],
+)
+def test_one_bad_date_or_time_on_the_page_does_not_lose_the_matches(date_field, time_field):
+    """A typo on Wikipedia used to raise out of parse_matches and fail the whole refresh."""
+    wikitext = _box(date_field, time_field) + "\n" + _box("{{Start date|2026|7|5}}", "3:00 p.m. UTC-5", "FRA")
+    matches = parse_matches(wikitext)
+    assert [m["away_team"] for m in matches] == ["Germany", "France"]
+    assert matches[0]["datetime_utc"] is None
+    assert matches[1]["datetime_utc"] is not None
+
+
 # ---------------------------------------------------------------------------
 # Transclusion resolution tests
 # ---------------------------------------------------------------------------
