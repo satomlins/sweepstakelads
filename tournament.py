@@ -143,6 +143,9 @@ def refresh() -> dict:
     logger.info("Fetching match data from Wikipedia...")
     draw = load_draw()
     matches, pages = fetch_all()
+    if not matches and os.path.exists(CACHE_TEAM):
+        # fetch_all swallows network errors and returns nothing; keep the good cache.
+        raise RuntimeError("Wikipedia returned no matches; keeping the existing cache")
 
     group_standings = compute_group_standings(matches)
     matches = resolve_placeholders(
